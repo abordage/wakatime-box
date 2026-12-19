@@ -22,7 +22,7 @@ We use [Conventional Commits](https://www.conventionalcommits.org/) for automate
 |------------|------------------------------|--------------------------------|
 | `feat`     | New features                 | Minor release (1.0.0 -> 1.1.0) |
 | `fix`      | Bug fixes                    | Patch release (1.0.0 -> 1.0.1) |
-| `perf`     | Performance improvements     | No release                     |
+| `perf`     | Performance improvements     | Patch release (1.0.0 -> 1.0.1) |
 | `refactor` | Code refactoring             | No release                     |
 | `docs`     | Documentation changes        | No release                     |
 | `style`    | Code style changes           | No release                     |
