@@ -4,7 +4,7 @@ import { CARDS, DATE_RANGES, type ActionInputs, type Card, type DateRange } from
 const DEFAULT_WAKATIME_BASE_URL = 'https://wakatime.com/api/v1';
 const DEFAULT_MAX_RESULT = 5;
 const DEFAULT_DATE_RANGE: DateRange = 'last_7_days';
-const DEFAULT_CARD: Card = 'models';
+const DEFAULT_CARD: Card = 'stats';
 
 export function isRunningInGitHubActions(): boolean {
   return process.env.GITHUB_ACTIONS === 'true';

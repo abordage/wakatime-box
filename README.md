@@ -24,10 +24,10 @@ Automatically update your pinned gist with weekly (monthly, yearly) WakaTime sta
 ## Features
 
 - **Customizable time range**: Weekly, monthly, 6-month, yearly, or all-time statistics
-- **One card per gist**: `models` for AI line changes, or `languages` for coding time
-- **Customizable row count**: Display the top N rows on the selected card
+- **One card per gist**: `stats` for the weekly summary, `models` for AI line changes, or `languages` for coding time
+- **Customizable row count**: Display the top N rows on the models and languages cards
 - **Smart "Other" row**: Folds minor languages and non-code files on the languages card, and folds extra models on the models card
-- **Two display formats**: Modern dotted format or classic bar chart
+- **Two display formats**: Modern dotted format or classic bar chart on the models and languages cards
 - **Self-hosted support**: Works with Wakapi and other WakaTime-compatible backends
 - **Pinned Gist**: Perfect for your GitHub profile
 - **Automatic updates**: Schedule daily runs with GitHub Actions
@@ -56,7 +56,7 @@ Next, statistics will be updated automatically every day. Pin this gist on your 
 
 ```yaml
 - name: WakaTime Box
-  uses: abordage/wakatime-box@v4.0.0
+  uses: abordage/wakatime-box@v5.0.0
   with:
     GH_TOKEN: ${{ secrets.GH_TOKEN }}
     GIST_ID: ${{ secrets.GIST_ID }}
@@ -67,13 +67,13 @@ Next, statistics will be updated automatically every day. Pin this gist on your 
 
 ```yaml
 - name: WakaTime Box
-  uses: abordage/wakatime-box@v4.0.0
+  uses: abordage/wakatime-box@v5.0.0
   with:
     GH_TOKEN: ${{ secrets.GH_TOKEN }}
     GIST_ID: ${{ secrets.GIST_ID }}
     WAKA_API_KEY: ${{ secrets.WAKA_API_KEY }}
     DATE_RANGE: 'last_7_days'
-    CARD: 'models'
+    CARD: 'stats'
     MAX_RESULT: '5'
     USE_OLD_FORMAT: 'false'
     PRINT_SUMMARY: 'true'
@@ -81,15 +81,23 @@ Next, statistics will be updated automatically every day. Pin this gist on your 
 
 ### Cards
 
-`CARD` chooses the only card written into the gist. The default is `models`: AI models ranked by lines added or removed. A model row shows that model's share of AI line changes. `languages` shows coding time.
+`CARD` chooses the only card written into the gist. The default is `stats`: five lines with the top AI model, the top editor, coding hours, input tokens, and output tokens. Input tokens use `ai_input_tokens` and leave cached tokens out. `models` ranks AI models by lines added or removed. A model row shows that model's share of AI line changes. `languages` shows coding time.
 
-Upgrading from v3: a workflow that omits `CARD` now publishes the models card and renames the gist file. Set `CARD: languages` to keep the language card.
+```text
+Model............... Opus ......................91.9%
+Editor.............. Claude Code ...............94.5%
+Coding.........................................50 hrs
+Tokens in.......................................72.7M
+Tokens out......................................18.7M
+```
 
-To show both cards on a profile, add a second public gist and a second step with its own `GIST_ID` and `CARD`.
+Upgrading from v4: a workflow that omits `CARD` now publishes the stats card and renames the gist file. Set `CARD: models` to keep the models card, or `CARD: languages` to keep the language card.
+
+To show another card on a profile, add a second public gist and a second step with its own `GIST_ID` and `CARD`.
 
 ```yaml
 - name: WakaTime Languages
-  uses: abordage/wakatime-box@v4.0.0
+  uses: abordage/wakatime-box@v5.0.0
   with:
     GH_TOKEN: ${{ secrets.GH_TOKEN }}
     GIST_ID: ${{ secrets.LANGUAGES_GIST_ID }}
@@ -101,7 +109,7 @@ To show both cards on a profile, add a second public gist and a second step with
 
 ```yaml
 - name: WakaTime Box
-  uses: abordage/wakatime-box@v4.0.0
+  uses: abordage/wakatime-box@v5.0.0
   with:
     GH_TOKEN: ${{ secrets.GH_TOKEN }}
     GIST_ID: ${{ secrets.GIST_ID }}
@@ -118,9 +126,9 @@ To show both cards on a profile, add a second public gist and a second step with
 | `WAKA_API_KEY`      | WakaTime OAuth token, or a Wakapi API key                                           | Yes      | -                             |
 | `WAKATIME_BASE_URL` | Base URL for WakaTime API (for self-hosted like Wakapi)                             | No       | `https://wakatime.com/api/v1` |
 | `DATE_RANGE`        | Time range: `last_7_days`, `last_30_days`, `last_6_months`, `last_year`, `all_time` | No       | `last_7_days`                 |
-| `CARD`              | Card to publish: `models` or `languages`. One gist shows one card                   | No       | `models`                      |
-| `MAX_RESULT`        | Maximum number of rows to display on the card                                       | No       | `5`                           |
-| `USE_OLD_FORMAT`    | Use old format with bar chart                                                       | No       | `false`                       |
+| `CARD`              | Card to publish: `stats`, `models`, or `languages`. One gist shows one card         | No       | `stats`                       |
+| `MAX_RESULT`        | Maximum number of rows on the models and languages cards                            | No       | `5`                           |
+| `USE_OLD_FORMAT`    | Use old format with bar chart on the models and languages cards                     | No       | `false`                       |
 | `PRINT_SUMMARY`     | Print summary to GitHub Actions                                                     | No       | `true`                        |
 
 ## Feedback

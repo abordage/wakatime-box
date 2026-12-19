@@ -1,6 +1,14 @@
 import { Octokit } from '@octokit/rest';
-import { formatLine } from './formatLine.js';
-import type { Card, DateRange, Measure, StatRow, WakaTimeModel, WakaTimeStats } from './types.js';
+import { formatLine, formatStatsCard } from './formatLine.js';
+import type {
+  Card,
+  DateRange,
+  Measure,
+  StatRow,
+  WakaTimeEditor,
+  WakaTimeModel,
+  WakaTimeStats,
+} from './types.js';
 import { OTHER_LANGUAGES } from './types.js';
 
 const RANGE_LABELS: Record<DateRange, string> = {
@@ -14,6 +22,7 @@ const RANGE_LABELS: Record<DateRange, string> = {
 const CARD_SUBJECTS: Record<Card, string> = {
   languages: 'stack',
   models: 'AI',
+  stats: 'stats',
 };
 
 export function cardMeasure(card: Card): Measure {
@@ -38,11 +47,30 @@ export function rowsForCard(stats: WakaTimeStats, card: Card): StatRow[] {
     return modelRows(stats.models);
   }
 
+  if (card === 'stats') {
+    return [];
+  }
+
   return stats.languages.map((language) => ({
     name: language.name,
     amount: language.total_seconds,
     percent: language.percent,
   }));
+}
+
+export function generateStatsContent(stats: WakaTimeStats): string {
+  const topModel = modelRows(stats.models)[0];
+  const topEditor = topEditorRow(stats.editors);
+
+  return formatStatsCard({
+    modelName: topModel?.name ?? null,
+    modelPercent: topModel?.percent ?? null,
+    editorName: topEditor?.name ?? null,
+    editorPercent: topEditor?.percent ?? null,
+    totalSeconds: stats.totalSeconds,
+    aiInputTokens: stats.aiInputTokens,
+    aiOutputTokens: stats.aiOutputTokens,
+  });
 }
 
 export function generateGistContent(
@@ -105,6 +133,14 @@ export async function updateGist(
       },
     },
   });
+}
+
+function topEditorRow(editors: WakaTimeEditor[]): WakaTimeEditor | undefined {
+  return [...editors]
+    .filter((editor) => editor.name.trim() !== '')
+    .sort((left, right) => (
+      right.total_seconds - left.total_seconds || left.name.localeCompare(right.name)
+    ))[0];
 }
 
 function modelRows(models: WakaTimeModel[]): StatRow[] {

@@ -1,6 +1,12 @@
 import { HttpClient } from '@actions/http-client';
 import { authorizationHeader } from './authorization.js';
-import type { DateRange, WakaTimeLanguage, WakaTimeModel, WakaTimeStats } from './types.js';
+import type {
+  DateRange,
+  WakaTimeEditor,
+  WakaTimeLanguage,
+  WakaTimeModel,
+  WakaTimeStats,
+} from './types.js';
 
 const USER_AGENT = 'WakaTime-Gist/3.0 +https://github.com/marketplace/actions/wakatime-gist';
 const DEFAULT_STATS_ATTEMPTS = 3;
@@ -65,15 +71,27 @@ export function readStats(data: unknown): WakaTimeStats {
 
   const languages = Array.isArray(data.languages) ? parseLanguages(data.languages) : null;
   const models = parseModels(data);
+  const editors = Array.isArray(data.editors) ? parseEditors(data.editors) : [];
+  const totalSeconds = finiteNumber(data.total_seconds);
+  const aiInputTokens = finiteNumber(data.ai_input_tokens);
+  const aiOutputTokens = finiteNumber(data.ai_output_tokens);
   const sawModels = Array.isArray(data.ai_model_breakdown) || isRecord(data.ai_model_line_changes);
+  const sawStats = Array.isArray(data.editors)
+    || totalSeconds !== null
+    || aiInputTokens !== null
+    || aiOutputTokens !== null;
 
-  if (languages === null && !sawModels) {
+  if (languages === null && !sawModels && !sawStats) {
     throw new Error('Empty response from WakaTime API');
   }
 
   return {
     languages: languages ?? [],
     models,
+    editors,
+    totalSeconds,
+    aiInputTokens,
+    aiOutputTokens,
     isUpToDate: data.is_up_to_date !== false,
   };
 }
@@ -100,6 +118,30 @@ function parseLanguages(value: unknown[]): WakaTimeLanguage[] {
   }
 
   return languages;
+}
+
+function parseEditors(value: unknown[]): WakaTimeEditor[] {
+  const editors: WakaTimeEditor[] = [];
+
+  for (const item of value) {
+    if (!isRecord(item) || typeof item.name !== 'string') {
+      continue;
+    }
+
+    const totalSeconds = finiteNumber(item.total_seconds);
+    const percent = finiteNumber(item.percent);
+    if (totalSeconds === null || percent === null) {
+      continue;
+    }
+
+    editors.push({
+      name: item.name,
+      total_seconds: totalSeconds,
+      percent,
+    });
+  }
+
+  return editors;
 }
 
 function parseModels(data: Record<string, unknown>): WakaTimeModel[] {

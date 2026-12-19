@@ -8,7 +8,7 @@ export const DATE_RANGES = [
 
 export type DateRange = typeof DATE_RANGES[number];
 
-export const CARDS = ['languages', 'models'] as const;
+export const CARDS = ['stats', 'languages', 'models'] as const;
 
 export type Card = typeof CARDS[number];
 
@@ -37,9 +37,19 @@ export interface WakaTimeModel {
   lines: number;
 }
 
+export interface WakaTimeEditor {
+  name: string;
+  percent: number;
+  total_seconds: number;
+}
+
 export interface WakaTimeStats {
   languages: WakaTimeLanguage[];
   models: WakaTimeModel[];
+  editors: WakaTimeEditor[];
+  totalSeconds: number | null;
+  aiInputTokens: number | null;
+  aiOutputTokens: number | null;
   isUpToDate: boolean;
 }
 

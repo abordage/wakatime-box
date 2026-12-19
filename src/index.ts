@@ -5,6 +5,7 @@ import {
   cardMeasure,
   emptyCardMessage,
   generateGistContent,
+  generateStatsContent,
   generateTitle,
   rowsForCard,
   updateGist,
@@ -24,18 +25,24 @@ async function run(): Promise<void> {
     inputs.wakatimeApiKey
   );
 
-  const rows = rowsForCard(stats, inputs.card);
-  if (rows.length === 0) {
-    console.log(emptyCardMessage(inputs.card));
-    return;
-  }
+  let content: string;
 
-  const content = generateGistContent(
-    rows,
-    inputs.maxResult,
-    inputs.useOldFormat,
-    cardMeasure(inputs.card)
-  );
+  if (inputs.card === 'stats') {
+    content = generateStatsContent(stats);
+  } else {
+    const rows = rowsForCard(stats, inputs.card);
+    if (rows.length === 0) {
+      console.log(emptyCardMessage(inputs.card));
+      return;
+    }
+
+    content = generateGistContent(
+      rows,
+      inputs.maxResult,
+      inputs.useOldFormat,
+      cardMeasure(inputs.card)
+    );
+  }
   const updateDate = new Date().toLocaleDateString('en-us', {
     day: 'numeric',
     year: 'numeric',

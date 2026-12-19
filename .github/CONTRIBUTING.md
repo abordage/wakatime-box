@@ -156,10 +156,10 @@ Fill in required values:
 GH_TOKEN=your_github_token
 GIST_ID=your_gist_id
 WAKA_API_KEY=your_wakatime_oauth_token
-# CARD=models
+# CARD=stats
 ```
 
-`npm test` checks rendering without updating the gist. `npm run start` publishes the card selected by `CARD` (models when unset):
+`npm test` checks rendering without updating the gist. `npm run start` publishes the card selected by `CARD` (stats when unset):
 
 ```bash
 npm run start

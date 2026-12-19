@@ -28,8 +28,8 @@ inputs:
     default: 'last_7_days'
 
   CARD:
-    description: 'Which card to publish: models (AI line changes) or languages (coding time). One gist shows one card.'
-    default: 'models'
+    description: 'Which card to publish: stats (weekly summary), models (AI line changes), or languages (coding time). One gist shows one card.'
+    default: 'stats'
 
   PRINT_SUMMARY:
     description: 'Print summary to GitHub Actions summary'
