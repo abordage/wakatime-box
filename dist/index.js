@@ -29737,7 +29737,7 @@ const DATE_RANGES = [
     'last_year',
     'all_time',
 ];
-const CARDS = ['languages', 'models'];
+const CARDS = ['stats', 'languages', 'models'];
 const OTHER_LANGUAGES = [
     'Other',
     'AUTO_DETECTED',
@@ -29754,7 +29754,7 @@ const OTHER_LANGUAGES = [
 const DEFAULT_WAKATIME_BASE_URL = 'https://wakatime.com/api/v1';
 const DEFAULT_MAX_RESULT = 5;
 const DEFAULT_DATE_RANGE = 'last_7_days';
-const DEFAULT_CARD = 'models';
+const DEFAULT_CARD = 'stats';
 function isRunningInGitHubActions() {
     return process.env.GITHUB_ACTIONS === 'true';
 }
@@ -29878,13 +29878,25 @@ function readStats(data) {
     }
     const languages = Array.isArray(data.languages) ? parseLanguages(data.languages) : null;
     const models = parseModels(data);
+    const editors = Array.isArray(data.editors) ? parseEditors(data.editors) : [];
+    const totalSeconds = finiteNumber(data.total_seconds);
+    const aiInputTokens = finiteNumber(data.ai_input_tokens);
+    const aiOutputTokens = finiteNumber(data.ai_output_tokens);
     const sawModels = Array.isArray(data.ai_model_breakdown) || isRecord(data.ai_model_line_changes);
-    if (languages === null && !sawModels) {
+    const sawStats = Array.isArray(data.editors)
+        || totalSeconds !== null
+        || aiInputTokens !== null
+        || aiOutputTokens !== null;
+    if (languages === null && !sawModels && !sawStats) {
         throw new Error('Empty response from WakaTime API');
     }
     return {
         languages: languages ?? [],
         models,
+        editors,
+        totalSeconds,
+        aiInputTokens,
+        aiOutputTokens,
         isUpToDate: data.is_up_to_date !== false,
     };
 }
@@ -29906,6 +29918,25 @@ function parseLanguages(value) {
         });
     }
     return languages;
+}
+function parseEditors(value) {
+    const editors = [];
+    for (const item of value) {
+        if (!isRecord(item) || typeof item.name !== 'string') {
+            continue;
+        }
+        const totalSeconds = finiteNumber(item.total_seconds);
+        const percent = finiteNumber(item.percent);
+        if (totalSeconds === null || percent === null) {
+            continue;
+        }
+        editors.push({
+            name: item.name,
+            total_seconds: totalSeconds,
+            percent,
+        });
+    }
+    return editors;
 }
 function parseModels(data) {
     const breakdown = parseBreakdown(data.ai_model_breakdown);
@@ -33997,6 +34028,96 @@ function formatOldPercentLine(name, percent, percentValue) {
     const paddedPercent = percent.padStart(FORMAT.PERCENT_PADDING) + '%';
     return [paddedName, ' '.repeat(valueWidth), bar, paddedPercent].join(' ');
 }
+const STATS_DASH = '-';
+const STATS_MODEL_LABEL = 'Model';
+const STATS_EDITOR_LABEL = 'Editor';
+function formatStatsCard(fields) {
+    const modelName = displayStatsName(fields.modelName, STATS_MODEL_LABEL, fields.modelPercent);
+    const editorName = displayStatsName(fields.editorName, STATS_EDITOR_LABEL, fields.editorPercent);
+    const modelPercent = formatStatsPercent(fields.modelPercent);
+    const editorPercent = formatStatsPercent(fields.editorPercent);
+    const nameStart = alignedNameStart({ label: STATS_MODEL_LABEL, name: modelName, percent: modelPercent }, { label: STATS_EDITOR_LABEL, name: editorName, percent: editorPercent });
+    return [
+        formatNamedStatsLine(STATS_MODEL_LABEL, modelName, modelPercent, nameStart),
+        formatNamedStatsLine(STATS_EDITOR_LABEL, editorName, editorPercent, nameStart),
+        formatStatsValueLine('Coding', formatCodingHours(fields.totalSeconds)),
+        formatStatsValueLine('Tokens in', formatCompactTokens(fields.aiInputTokens)),
+        formatStatsValueLine('Tokens out', formatCompactTokens(fields.aiOutputTokens)),
+    ].join('\n');
+}
+function formatCompactTokens(value) {
+    if (value === null) {
+        return STATS_DASH;
+    }
+    const amount = Math.abs(value);
+    if (amount >= 1_000_000_000) {
+        return `${(value / 1_000_000_000).toFixed(1)}B`;
+    }
+    if (amount >= 1_000_000) {
+        return `${(value / 1_000_000).toFixed(1)}M`;
+    }
+    if (amount >= 1_000) {
+        return `${(value / 1_000).toFixed(1)}K`;
+    }
+    return String(Math.round(value));
+}
+function formatCodingHours(totalSeconds) {
+    if (totalSeconds === null) {
+        return STATS_DASH;
+    }
+    return `${Math.floor(totalSeconds / TIME.SECONDS_IN_HOUR)} hrs`;
+}
+function displayStatsName(name, label, percent) {
+    if (name === null || name.trim() === '') {
+        return STATS_DASH;
+    }
+    return truncateStatsName(name.trim(), label, formatStatsPercent(percent));
+}
+function formatStatsPercent(percent) {
+    if (percent === null) {
+        return STATS_DASH;
+    }
+    return `${percent.toFixed(1)}%`;
+}
+function truncateStatsName(name, label, percent) {
+    const maxLength = NEW_LINE_WIDTH - label.length - percent.length - 4;
+    return truncateString(name, Math.max(maxLength, FORMAT.ELLIPSIS.length + 1));
+}
+function alignedNameStart(model, editor) {
+    const longer = model.name.length >= editor.name.length ? model : editor;
+    const preferred = centeredNameStart(longer.label, longer.name, longer.percent);
+    const minStart = Math.max(minNameStart(model.label), minNameStart(editor.label));
+    const maxStart = Math.min(maxNameStart(model.name, model.percent), maxNameStart(editor.name, editor.percent));
+    return Math.min(Math.max(preferred, minStart), maxStart);
+}
+function centeredNameStart(label, name, percent) {
+    const token = ` ${name} `;
+    const inner = NEW_LINE_WIDTH - label.length - percent.length;
+    const gap = inner - token.length;
+    const leftDots = Math.floor(gap / 2);
+    return label.length + leftDots + 1;
+}
+function minNameStart(label) {
+    return label.length + 2;
+}
+function maxNameStart(name, percent) {
+    return NEW_LINE_WIDTH - percent.length - name.length - 2;
+}
+function formatNamedStatsLine(label, name, percent, nameStart) {
+    const leftDots = nameStart - label.length - 1;
+    const rightDots = NEW_LINE_WIDTH - percent.length - nameStart - name.length - 1;
+    return label
+        + FORMAT.DOT.repeat(Math.max(leftDots, 1))
+        + ' '
+        + name
+        + ' '
+        + FORMAT.DOT.repeat(Math.max(rightDots, 1))
+        + percent;
+}
+function formatStatsValueLine(label, value) {
+    const dots = Math.max(NEW_LINE_WIDTH - label.length - value.length, 1);
+    return label + FORMAT.DOT.repeat(dots) + value;
+}
 
 const RANGE_LABELS = {
     last_7_days: 'weekly',
@@ -34008,6 +34129,7 @@ const RANGE_LABELS = {
 const CARD_SUBJECTS = {
     languages: 'stack',
     models: 'AI',
+    stats: 'stats',
 };
 function cardMeasure(card) {
     return card === 'models' ? 'lines' : 'time';
@@ -34026,11 +34148,27 @@ function rowsForCard(stats, card) {
     if (card === 'models') {
         return modelRows(stats.models);
     }
+    if (card === 'stats') {
+        return [];
+    }
     return stats.languages.map((language) => ({
         name: language.name,
         amount: language.total_seconds,
         percent: language.percent,
     }));
+}
+function generateStatsContent(stats) {
+    const topModel = modelRows(stats.models)[0];
+    const topEditor = topEditorRow(stats.editors);
+    return formatStatsCard({
+        modelName: topModel?.name ?? null,
+        modelPercent: topModel?.percent ?? null,
+        editorName: topEditor?.name ?? null,
+        editorPercent: topEditor?.percent ?? null,
+        totalSeconds: stats.totalSeconds,
+        aiInputTokens: stats.aiInputTokens,
+        aiOutputTokens: stats.aiOutputTokens,
+    });
 }
 function generateGistContent(rows, maxResult, useOldFormat, measure) {
     const mergeNames = measure === 'time' ? OTHER_LANGUAGES : [];
@@ -34072,6 +34210,11 @@ async function updateGist(token, gistId, title, content) {
             },
         },
     });
+}
+function topEditorRow(editors) {
+    return [...editors]
+        .filter((editor) => editor.name.trim() !== '')
+        .sort((left, right) => (right.total_seconds - left.total_seconds || left.name.localeCompare(right.name)))[0];
 }
 function modelRows(models) {
     const totals = new Map();
@@ -34135,12 +34278,18 @@ async function run() {
     const inputs = getInputs();
     console.log(`Fetching WakaTime statistics (${inputs.dateRange}, ${inputs.card})...`);
     const stats = await fetchStatistics(inputs.wakatimeBaseUrl, inputs.dateRange, inputs.wakatimeApiKey);
-    const rows = rowsForCard(stats, inputs.card);
-    if (rows.length === 0) {
-        console.log(emptyCardMessage(inputs.card));
-        return;
+    let content;
+    if (inputs.card === 'stats') {
+        content = generateStatsContent(stats);
     }
-    const content = generateGistContent(rows, inputs.maxResult, inputs.useOldFormat, cardMeasure(inputs.card));
+    else {
+        const rows = rowsForCard(stats, inputs.card);
+        if (rows.length === 0) {
+            console.log(emptyCardMessage(inputs.card));
+            return;
+        }
+        content = generateGistContent(rows, inputs.maxResult, inputs.useOldFormat, cardMeasure(inputs.card));
+    }
     const updateDate = new Date().toLocaleDateString('en-us', {
         day: 'numeric',
         year: 'numeric',

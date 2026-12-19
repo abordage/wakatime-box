@@ -5,6 +5,7 @@ import {
   cardMeasure,
   emptyCardMessage,
   generateGistContent,
+  generateStatsContent,
   generateTitle,
   rowsForCard,
 } from './gist.js';
@@ -13,6 +14,10 @@ import type { WakaTimeStats } from './types.js';
 const EMPTY_STATS: WakaTimeStats = {
   languages: [],
   models: [],
+  editors: [],
+  totalSeconds: null,
+  aiInputTokens: null,
+  aiOutputTokens: null,
   isUpToDate: true,
 };
 
@@ -31,6 +36,17 @@ test('model title names the card', () => {
   assert.equal(
     generateTitle('last_6_months', 'Nov 28, 2026', 'models'),
     'My 6-month AI [update Nov 28, 2026]'
+  );
+});
+
+test('stats title names the card', () => {
+  assert.equal(
+    generateTitle('last_7_days', 'Dec 19, 2026', 'stats'),
+    'My weekly stats [update Dec 19, 2026]'
+  );
+  assert.equal(
+    generateTitle('last_year', 'Dec 19, 2026', 'stats'),
+    'My yearly stats [update Dec 19, 2026]'
   );
 });
 
@@ -124,4 +140,41 @@ test('puts model rows past the limit into Other', () => {
     .map((line) => line.split('.')[0]);
 
   assert.deepEqual(names, ['Opus', 'Grok', 'Composer', 'Sonnet', 'Other']);
+});
+
+test('stats card uses the top model, top editor, hours, and uncached tokens', () => {
+  const content = generateStatsContent({
+    ...EMPTY_STATS,
+    models: [
+      { name: 'Fable', lines: 1437 },
+      { name: 'Opus', lines: 16368 },
+    ],
+    editors: [
+      { name: 'Cursor', total_seconds: 4078, percent: 1.93 },
+      { name: 'Claude Code', total_seconds: 199959.949, percent: 94.51 },
+    ],
+    totalSeconds: 180026.927,
+    aiInputTokens: 72702846,
+    aiOutputTokens: 18651444,
+  });
+
+  assert.equal(content, [
+    'Model............... Opus ......................91.9%',
+    'Editor.............. Claude Code ...............94.5%',
+    'Coding.........................................50 hrs',
+    'Tokens in.......................................72.7M',
+    'Tokens out......................................18.7M',
+  ].join('\n'));
+});
+
+test('stats card publishes dashes when summary fields are missing', () => {
+  const content = generateStatsContent(EMPTY_STATS);
+  const lines = content.split('\n');
+
+  assert.equal(lines.length, 5);
+  assert.match(lines[0] ?? '', /^Model\.+ - \.+-$/);
+  assert.match(lines[1] ?? '', /^Editor\.+ - \.+-$/);
+  assert.equal(lines[2], 'Coding..............................................-');
+  assert.equal(lines[3], 'Tokens in...........................................-');
+  assert.equal(lines[4], 'Tokens out..........................................-');
 });

@@ -37,9 +37,9 @@ function withEnv(overrides: Partial<Record<EnvKey, string | undefined>>, run: ()
   }
 }
 
-test('CARD defaults to models', () => {
+test('CARD defaults to stats', () => {
   withEnv({ GITHUB_ACTIONS: undefined, CARD: undefined }, () => {
-    assert.equal(getInputs().card, 'models');
+    assert.equal(getInputs().card, 'stats');
   });
 });
 
@@ -49,13 +49,19 @@ test('CARD selects models, ignoring case and surrounding spaces', () => {
   });
 });
 
-test('an unknown CARD falls back to models', () => {
+test('CARD selects stats, ignoring case and surrounding spaces', () => {
+  withEnv({ GITHUB_ACTIONS: undefined, CARD: '  Stats  ' }, () => {
+    assert.equal(getInputs().card, 'stats');
+  });
+});
+
+test('an unknown CARD falls back to stats', () => {
   const warn = console.warn;
   console.warn = () => {};
 
   try {
     withEnv({ GITHUB_ACTIONS: undefined, CARD: 'both' }, () => {
-      assert.equal(getInputs().card, 'models');
+      assert.equal(getInputs().card, 'stats');
     });
   } finally {
     console.warn = warn;

@@ -7,6 +7,10 @@ function stats(partial: Partial<WakaTimeStats> = {}): WakaTimeStats {
   return {
     languages: partial.languages ?? [],
     models: partial.models ?? [],
+    editors: partial.editors ?? [],
+    totalSeconds: partial.totalSeconds ?? null,
+    aiInputTokens: partial.aiInputTokens ?? null,
+    aiOutputTokens: partial.aiOutputTokens ?? null,
     isUpToDate: partial.isUpToDate ?? true,
   };
 }
@@ -30,7 +34,45 @@ test('reads languages and prefers the model breakdown', () => {
     { name: 'Python', total_seconds: 10, percent: 80 },
   ]);
   assert.deepEqual(parsed.models, [{ name: 'Opus', lines: 10 }]);
+  assert.deepEqual(parsed.editors, []);
+  assert.equal(parsed.totalSeconds, null);
+  assert.equal(parsed.aiInputTokens, null);
+  assert.equal(parsed.aiOutputTokens, null);
   assert.equal(parsed.isUpToDate, true);
+});
+
+test('reads editors, coding time, and input tokens without cached tokens', () => {
+  const parsed = readStats({
+    languages: [],
+    editors: [
+      { name: 'Claude Code', total_seconds: '199959.9', percent: 94.51 },
+      { name: 'Broken' },
+      { total_seconds: 10, percent: 1 },
+    ],
+    total_seconds: 180026.927,
+    ai_input_tokens: 72702846,
+    ai_cached_input_tokens: 5298659281,
+    ai_output_tokens: '18651444',
+    is_up_to_date: true,
+  });
+
+  assert.deepEqual(parsed.editors, [
+    { name: 'Claude Code', total_seconds: 199959.9, percent: 94.51 },
+  ]);
+  assert.equal(parsed.totalSeconds, 180026.927);
+  assert.equal(parsed.aiInputTokens, 72702846);
+  assert.equal(parsed.aiOutputTokens, 18651444);
+});
+
+test('accepts coding hours without languages or models', () => {
+  const parsed = readStats({
+    total_seconds: 3600,
+    is_up_to_date: true,
+  });
+
+  assert.deepEqual(parsed.languages, []);
+  assert.deepEqual(parsed.models, []);
+  assert.equal(parsed.totalSeconds, 3600);
 });
 
 test('falls back to the line-change map when the breakdown is empty', () => {

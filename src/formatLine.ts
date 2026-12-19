@@ -138,3 +138,140 @@ function formatOldPercentLine(name: string, percent: string, percentValue: numbe
 
   return [paddedName, ' '.repeat(valueWidth), bar, paddedPercent].join(' ');
 }
+
+const STATS_DASH = '-';
+const STATS_MODEL_LABEL = 'Model';
+const STATS_EDITOR_LABEL = 'Editor';
+
+export interface StatsCardFields {
+  modelName: string | null;
+  modelPercent: number | null;
+  editorName: string | null;
+  editorPercent: number | null;
+  totalSeconds: number | null;
+  aiInputTokens: number | null;
+  aiOutputTokens: number | null;
+}
+
+export function formatStatsCard(fields: StatsCardFields): string {
+  const modelName = displayStatsName(fields.modelName, STATS_MODEL_LABEL, fields.modelPercent);
+  const editorName = displayStatsName(fields.editorName, STATS_EDITOR_LABEL, fields.editorPercent);
+  const modelPercent = formatStatsPercent(fields.modelPercent);
+  const editorPercent = formatStatsPercent(fields.editorPercent);
+  const nameStart = alignedNameStart(
+    { label: STATS_MODEL_LABEL, name: modelName, percent: modelPercent },
+    { label: STATS_EDITOR_LABEL, name: editorName, percent: editorPercent }
+  );
+
+  return [
+    formatNamedStatsLine(STATS_MODEL_LABEL, modelName, modelPercent, nameStart),
+    formatNamedStatsLine(STATS_EDITOR_LABEL, editorName, editorPercent, nameStart),
+    formatStatsValueLine('Coding', formatCodingHours(fields.totalSeconds)),
+    formatStatsValueLine('Tokens in', formatCompactTokens(fields.aiInputTokens)),
+    formatStatsValueLine('Tokens out', formatCompactTokens(fields.aiOutputTokens)),
+  ].join('\n');
+}
+
+export function formatCompactTokens(value: number | null): string {
+  if (value === null) {
+    return STATS_DASH;
+  }
+
+  const amount = Math.abs(value);
+  if (amount >= 1_000_000_000) {
+    return `${(value / 1_000_000_000).toFixed(1)}B`;
+  }
+  if (amount >= 1_000_000) {
+    return `${(value / 1_000_000).toFixed(1)}M`;
+  }
+  if (amount >= 1_000) {
+    return `${(value / 1_000).toFixed(1)}K`;
+  }
+
+  return String(Math.round(value));
+}
+
+export function formatCodingHours(totalSeconds: number | null): string {
+  if (totalSeconds === null) {
+    return STATS_DASH;
+  }
+
+  return `${Math.floor(totalSeconds / TIME.SECONDS_IN_HOUR)} hrs`;
+}
+
+function displayStatsName(name: string | null, label: string, percent: number | null): string {
+  if (name === null || name.trim() === '') {
+    return STATS_DASH;
+  }
+
+  return truncateStatsName(name.trim(), label, formatStatsPercent(percent));
+}
+
+function formatStatsPercent(percent: number | null): string {
+  if (percent === null) {
+    return STATS_DASH;
+  }
+
+  return `${percent.toFixed(1)}%`;
+}
+
+function truncateStatsName(name: string, label: string, percent: string): string {
+  const maxLength = NEW_LINE_WIDTH - label.length - percent.length - 4;
+  return truncateString(name, Math.max(maxLength, FORMAT.ELLIPSIS.length + 1));
+}
+
+function alignedNameStart(
+  model: { label: string; name: string; percent: string },
+  editor: { label: string; name: string; percent: string }
+): number {
+  const longer = model.name.length >= editor.name.length ? model : editor;
+  const preferred = centeredNameStart(longer.label, longer.name, longer.percent);
+  const minStart = Math.max(
+    minNameStart(model.label),
+    minNameStart(editor.label)
+  );
+  const maxStart = Math.min(
+    maxNameStart(model.name, model.percent),
+    maxNameStart(editor.name, editor.percent)
+  );
+
+  return Math.min(Math.max(preferred, minStart), maxStart);
+}
+
+function centeredNameStart(label: string, name: string, percent: string): number {
+  const token = ` ${name} `;
+  const inner = NEW_LINE_WIDTH - label.length - percent.length;
+  const gap = inner - token.length;
+  const leftDots = Math.floor(gap / 2);
+  return label.length + leftDots + 1;
+}
+
+function minNameStart(label: string): number {
+  return label.length + 2;
+}
+
+function maxNameStart(name: string, percent: string): number {
+  return NEW_LINE_WIDTH - percent.length - name.length - 2;
+}
+
+function formatNamedStatsLine(
+  label: string,
+  name: string,
+  percent: string,
+  nameStart: number
+): string {
+  const leftDots = nameStart - label.length - 1;
+  const rightDots = NEW_LINE_WIDTH - percent.length - nameStart - name.length - 1;
+  return label
+    + FORMAT.DOT.repeat(Math.max(leftDots, 1))
+    + ' '
+    + name
+    + ' '
+    + FORMAT.DOT.repeat(Math.max(rightDots, 1))
+    + percent;
+}
+
+function formatStatsValueLine(label: string, value: string): string {
+  const dots = Math.max(NEW_LINE_WIDTH - label.length - value.length, 1);
+  return label + FORMAT.DOT.repeat(dots) + value;
+}
