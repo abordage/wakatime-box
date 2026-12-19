@@ -1,3 +1,13 @@
+# [5.0.0](https://github.com/abordage/wakatime-box/compare/v4.0.1...v5.0.0) (2026-12-19)
+
+
+* feat(gist)!: publish the weekly stats card by default ([f67c7f7](https://github.com/abordage/wakatime-box/commit/f67c7f77a1dbaba852086791e2146ecdc65689ad))
+
+
+### BREAKING CHANGES
+
+* A workflow that omits CARD now publishes the stats card and renames the gist file. Set CARD to models to keep the models card.
+
 ## [4.0.1](https://github.com/abordage/wakatime-box/compare/v4.0.0...v4.0.1) (2026-11-28)
 
 
